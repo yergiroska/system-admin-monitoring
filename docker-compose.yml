@@ -6,7 +6,8 @@ volumes:
   prometheus_data:
   grafana_data:
   loki_data:
-
+  tempo_data:
+  alertmanager_data:
 services:
 
   prometheus:
@@ -15,6 +16,7 @@ services:
     restart: unless-stopped
     volumes:
       - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+      - ./prometheus/rules:/etc/prometheus/rules        # ← añade esta línea
       - prometheus_data:/prometheus
     command:
       - '--config.file=/etc/prometheus/prometheus.yml'
@@ -59,6 +61,12 @@ services:
       - GF_SECURITY_ADMIN_USER=admin
       - GF_SECURITY_ADMIN_PASSWORD=admin123
       - GF_USERS_ALLOW_SIGN_UP=false
+      - GF_SMTP_ENABLED=true
+      - GF_SMTP_HOST=sandbox.smtp.mailtrap.io:2525
+      - GF_SMTP_USER=460ac262d062f0
+      - GF_SMTP_PASSWORD=eeac1038f39309
+      - GF_SMTP_FROM_ADDRESS=grafana@system-admin.com
+      - GF_SMTP_FROM_NAME=Grafana System Admin
     volumes:
       - grafana_data:/var/lib/grafana
     ports:
@@ -88,3 +96,47 @@ services:
       - "9187:9187"
     networks:
       - monitoring    
+
+  tempo:
+    image: grafana/tempo:2.4.2
+    container_name: tempo
+    restart: unless-stopped
+    user: root
+    command: -config.file=/etc/tempo/tempo.yml
+    volumes:
+      - ./tempo/tempo.yml:/etc/tempo/tempo.yml
+      - tempo_data:/tmp/tempo    
+    ports:
+      - "3200:3200"
+      - "4317:4317" 
+    networks:
+      - monitoring
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:latest
+    container_name: otel-collector
+    restart: unless-stopped
+    command: ["--config=/etc/otel/otel-collector.yml"]
+    volumes:
+      - ./otel/otel-collector.yml:/etc/otel/otel-collector.yml
+    ports:
+      - "4318:4318" 
+    networks:
+      - monitoring
+    depends_on:
+      - tempo
+
+  alertmanager:
+    image: prom/alertmanager:latest
+    container_name: alertmanager
+    restart: unless-stopped
+    volumes:
+      - ./alertmanager/alertmanager.yml:/etc/alertmanager/alertmanager.yml
+      - alertmanager_data:/alertmanager
+    command:
+      - '--config.file=/etc/alertmanager/alertmanager.yml'
+      - '--storage.path=/alertmanager'
+    ports:
+      - "9093:9093"
+    networks:
+      - monitoring

@@ -1,0 +1,29 @@
+groups:
+  - name: system-admin
+    rules:
+      - alert: ApiLatenciaAlta
+        expr: rate(http_request_duration_seconds_sum[5m]) / rate(http_request_duration_seconds_count[5m]) > 0.5
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "API lenta detectada"
+          description: "La latencia media supera 0.5s"
+
+      - alert: ApiCaida
+        expr: up{job="system-admin-api"} == 0
+        for: 30s
+        labels:
+          severity: critical
+        annotations:
+          summary: "API caída"
+          description: "El endpoint system-admin-api no responde"
+
+      - alert: RamAlta
+        expr: (1 - (node_memory_MemAvailable_bytes / node_memory_MemTotal_bytes)) * 100 > 90
+        for: 2m
+        labels:
+          severity: warning
+        annotations:
+          summary: "RAM alta"
+          description: "El servidor supera el 90% de uso de RAM"
